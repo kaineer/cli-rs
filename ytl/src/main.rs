@@ -66,6 +66,7 @@ TUI:
   /           открыть поиск (Esc — закрыть)
   j/k         вверх/вниз (когда поиск закрыт)
   enter       играть   x — удалить   q/esc — выход
+  при play    space — пауза; kj — ±10с; hl — ±1мин; q/esc — стоп
 "
     );
 }
@@ -94,7 +95,7 @@ fn download_and_maybe_play(url: &str, play_after: bool) -> Result<()> {
     eprintln!("title: {}", meta.title);
 
     if play_after {
-        play::play_mp3(&mp3)?;
+        play::play_mp3_titled(&mp3, Some(meta.title.as_str()))?;
     }
     Ok(())
 }

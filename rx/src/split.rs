@@ -58,7 +58,7 @@ pub fn command_argv(mux: Multiplexer, cmd: &str) -> Vec<String> {
         Multiplexer::Tmux => vec![
             "tmux".into(),
             "splitw".into(),
-            "-v".into(),
+            "-h".into(),
             "-c".into(),
             "#{pane_current_dir}".into(),
             cmd.to_string(),
@@ -257,7 +257,7 @@ mod tests {
             vec![
                 "tmux",
                 "splitw",
-                "-v",
+                "-h",
                 "-c",
                 "#{pane_current_dir}",
                 "echo hi | wc -l",

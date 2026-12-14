@@ -76,12 +76,13 @@ fn list_keys() {
 }
 
 fn display_usage() {
-    println!(" $ nord help         # print this message");
-    println!(" $ nord [ls]         # list all colors");
-    println!(" $ nord keys         # list color names");
-    println!(" $ nord color dec    # display decimal color");
-    println!(" $ nord color [ansi] # display color highlighted");
-    println!(" $ nord color -c     # display bare hex color");
+    println!(" $ nord help           # print this message");
+    println!(" $ nord [ls]           # list all colors");
+    println!(" $ nord lsn            # list all colors in plain text");
+    println!(" $ nord keys           # list color names");
+    println!(" $ nord <color> dec    # display decimal color");
+    println!(" $ nord <color> [ansi] # display color highlighted");
+    println!(" $ nord <color> -c     # display bare hex color");
 }
 
 fn display_color(color: &str, opt: Option<&str>) {

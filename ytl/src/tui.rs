@@ -207,7 +207,7 @@ fn play_selected(
     execute!(terminal.backend_mut(), LeaveAlternateScreen)?;
     terminal.show_cursor()?;
 
-    let play_res = play::play_mp3(&entry.mp3);
+    let play_res = play::play_mp3_titled(&entry.mp3, Some(entry.meta.title.as_str()));
 
     enable_raw_mode()?;
     execute!(terminal.backend_mut(), EnterAlternateScreen)?;

@@ -737,7 +737,31 @@ impl App {
                     self.on_left_selection_changed();
                 }
             }
+
+            if f.ok {
+                self.trigger_success_chain(f.entry_idx);
+            }
         }
+    }
+
+    /// Если у пункта есть `success` и в меню есть элемент с такой `label` —
+    /// запустить его.
+    fn trigger_success_chain(&mut self, entry_idx: usize) {
+        let Some(target_label) = self
+            .entries
+            .get(entry_idx)
+            .and_then(|e| e.success.clone())
+        else {
+            return;
+        };
+        let Some(next_idx) = self
+            .entries
+            .iter()
+            .position(|e| e.label == target_label)
+        else {
+            return;
+        };
+        self.activate(next_idx);
     }
 
     fn activate(&mut self, idx: usize) {
@@ -873,6 +897,7 @@ mod tests {
             cmd: cmd.into(),
             live: false,
             split: false,
+            success: None,
         }
     }
 
@@ -994,6 +1019,58 @@ mod tests {
         assert!(!app.runs[0].live);
         assert!(app.runs[0].ok);
         assert!(matches!(app.states[0], EntryState::Done { run_id: 0 }));
+
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn success_starts_next_label() {
+        let path = std::env::temp_dir().join(format!(
+            "rx-menu-success-{}.yaml",
+            std::process::id()
+        ));
+        std::fs::write(
+            &path,
+            "\
+- cmd: true
+  label: one
+  split: false
+  success: two
+- cmd: true
+  label: two
+  split: false
+",
+        )
+        .unwrap();
+
+        let entries = load_entries(&path).unwrap();
+        assert_eq!(entries[0].success.as_deref(), Some("two"));
+        let mut app = App::new(path.clone(), entries, None);
+        app.list_state.select(Some(0));
+        app.activate(0);
+
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        while std::time::Instant::now() < deadline {
+            app.tick();
+            if matches!(app.states[1], EntryState::Done { .. }) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(40));
+        }
+
+        assert!(
+            matches!(app.states[0], EntryState::Done { .. }),
+            "первый пункт должен завершиться"
+        );
+        assert!(
+            matches!(app.states[1], EntryState::Done { .. }),
+            "второй пункт должен запуститься по success и завершиться, states={:?}",
+            app.states.iter().map(|s| match s {
+                EntryState::Idle => "idle",
+                EntryState::Running => "running",
+                EntryState::Done { .. } => "done",
+            }).collect::<Vec<_>>()
+        );
 
         let _ = std::fs::remove_file(&path);
     }

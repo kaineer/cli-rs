@@ -34,15 +34,29 @@ rx [path/to/menu.yaml]
 | `live` | bool | Показывать stdout в правой панели по мере выполнения (по умолчанию `false`) |
 | `stream` | bool | Алиас для `live` |
 | `split` | bool | Запускать в новой панели tmux/herdr-app, если rx запущен внутри них (по умолчанию `true`) |
+| `success` | string | После успешного завершения запустить пункт с такой `label` (если он есть) |
 
 При `live`/`stream` запись появляется сразу после старта, вывод обновляется на лету (в том числе прогресс на `\r`). Без флага результат показывается только после завершения.
+
+`success` срабатывает только когда команда выполняется внутри rx (известен exit-код). При запуске в панели (`split`) цепочка не строится.
+
+```yaml
+- cmd: echo step1
+  label: one
+  split: false
+  success: two
+
+- cmd: echo step2
+  label: two
+  split: false
+```
 
 ### Запуск в панели (`split`)
 
 Если `rx` запущен внутри tmux или herdr-app, пункт меню по умолчанию выполняется в новой панели — `menu.yaml` менять не нужно:
 
 - **herdr-app** (`HC_TERMINAL_ID`/`HC_TERMINAL_SOCKET`): `herdr-app do pane.split --direction right --argv '[...]'`. `--argv` исполняется напрямую, поэтому команды с пайпами и `&&` автоматически оборачиваются в `sh -c`.
-- **tmux** (`TMUX`): `tmux splitw -v -c "#{pane_current_dir}" <cmd>`.
+- **tmux** (`TMUX`): `tmux splitw -h -c "#{pane_current_dir}" <cmd>`.
 
 `split: false` оставляет прежнее поведение — вывод в правой панели самого rx.
 Если rx запущен вне мультиплексора, флаг игнорируется.

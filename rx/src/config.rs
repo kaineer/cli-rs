@@ -19,6 +19,11 @@ pub struct MenuEntry {
     /// По умолчанию включено.
     #[serde(default = "default_true")]
     pub split: bool,
+    /// После успешного завершения запустить пункт с такой `label`
+    /// (если он есть в меню). Работает только для локального запуска
+    /// (`split: false` или вне мультиплексора) — из панели exit-код не приходит.
+    #[serde(default)]
+    pub success: Option<String>,
 }
 
 pub fn load_entries(path: &PathBuf) -> Result<Vec<MenuEntry>> {
@@ -54,5 +59,15 @@ mod tests {
                 .unwrap();
         assert!(entries[0].split);
         assert!(!entries[1].split);
+    }
+
+    #[test]
+    fn success_is_optional() {
+        let plain: Vec<MenuEntry> =
+            serde_yaml::from_str("- cmd: a\n  label: a\n").unwrap();
+        let chained: Vec<MenuEntry> =
+            serde_yaml::from_str("- cmd: a\n  label: a\n  success: next\n").unwrap();
+        assert_eq!(plain[0].success, None);
+        assert_eq!(chained[0].success.as_deref(), Some("next"));
     }
 }
