@@ -1,5 +1,6 @@
 mod app;
 mod config;
+mod envrc;
 mod event;
 mod run;
 mod run_record;
@@ -28,7 +29,11 @@ fn main() -> Result<()> {
 
     enable_raw_mode()?;
     let mut out = stdout();
-    execute!(out, EnterAlternateScreen, crossterm::event::EnableMouseCapture)?;
+    execute!(
+        out,
+        EnterAlternateScreen,
+        crossterm::event::EnableMouseCapture
+    )?;
     let backend = CrosstermBackend::new(out);
     let mut terminal = Terminal::new(backend)?;
 

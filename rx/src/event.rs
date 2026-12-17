@@ -1,7 +1,5 @@
 use anyhow::Result;
-use crossterm::event::{
-    self, Event, KeyCode, KeyModifiers, MouseButton, MouseEventKind,
-};
+use crossterm::event::{self, Event, KeyCode, KeyModifiers, MouseButton, MouseEventKind};
 use std::time::Duration;
 
 use crate::app::{App, Panel, RightMode};

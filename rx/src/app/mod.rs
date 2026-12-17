@@ -8,6 +8,7 @@ use ratatui::layout::Rect;
 use ratatui::widgets::ListState;
 
 use crate::config::{load_entries, MenuEntry};
+use crate::envrc::Envrc;
 use crate::run_record::RunRecord;
 use crate::split::{self, SplitOutcome};
 
@@ -38,7 +39,9 @@ pub enum EntryState {
     Idle,
     Running,
     /// run_id — индекс в `App::runs`.
-    Done { run_id: usize },
+    Done {
+        run_id: usize,
+    },
 }
 
 pub struct App {
@@ -72,6 +75,9 @@ pub struct App {
 
     /// Активные процессы.
     processes: ProcessPool,
+
+    /// `.envrc` в каталоге запуска: после изменения команды идут через direnv.
+    envrc: Envrc,
 
     /// Мультиплексор, внутри которого запущен rx (tmux / herdr-app).
     mux: Option<Multiplexer>,
@@ -108,6 +114,7 @@ impl App {
             runs: Vec::new(),
             run_views: Vec::new(),
             processes: ProcessPool::new(),
+            envrc: Envrc::from_cwd(),
             mux,
             split_tx,
             split_rx,
@@ -166,9 +173,7 @@ impl App {
     }
 
     pub fn selected_entry(&self) -> Option<&MenuEntry> {
-        self.list_state
-            .selected()
-            .and_then(|i| self.entries.get(i))
+        self.list_state.selected().and_then(|i| self.entries.get(i))
     }
 
     pub fn activate_selected(&mut self) {
@@ -647,6 +652,10 @@ impl App {
     pub fn tick(&mut self) {
         self.tick = self.tick.wrapping_add(1);
 
+        if let Some(msg) = self.envrc.poll() {
+            self.status = msg.to_string();
+        }
+
         while let Ok(outcome) = self.split_rx.try_recv() {
             match outcome {
                 SplitOutcome::Ok { label } => {
@@ -747,28 +756,26 @@ impl App {
     /// Если у пункта есть `success` и в меню есть элемент с такой `label` —
     /// запустить его.
     fn trigger_success_chain(&mut self, entry_idx: usize) {
-        let Some(target_label) = self
-            .entries
-            .get(entry_idx)
-            .and_then(|e| e.success.clone())
-        else {
+        let Some(target_label) = self.entries.get(entry_idx).and_then(|e| e.success.clone()) else {
             return;
         };
-        let Some(next_idx) = self
-            .entries
-            .iter()
-            .position(|e| e.label == target_label)
-        else {
+        let Some(next_idx) = self.entries.iter().position(|e| e.label == target_label) else {
             return;
         };
         self.activate(next_idx);
     }
 
     fn activate(&mut self, idx: usize) {
+        if let Some(msg) = self.envrc.poll() {
+            self.status = msg.to_string();
+        }
+
         if self.processes.is_running(idx) {
             self.status = format!("Уже выполняется для {}", self.entries[idx].label);
             return;
         }
+
+        let direnv = self.envrc.exec_dir().map(|p| p.to_path_buf());
 
         // Внутри tmux/herdr-app команда уходит в новую панель: меню остаётся
         // отзывчивым, а полный вывод виден в отдельной панели.
@@ -776,7 +783,7 @@ impl App {
             let label = self.entries[idx].label.clone();
             let cmd = self.entries[idx].cmd.clone();
             self.status = format!("Открываю панель: {label}");
-            split::launch(mux, &cmd, label, self.split_tx.clone());
+            split::launch(mux, &cmd, label, self.split_tx.clone(), direnv.as_deref());
             return;
         }
 
@@ -807,7 +814,7 @@ impl App {
             None
         };
 
-        match self.processes.spawn(idx, &cmd, run_id) {
+        match self.processes.spawn(idx, &cmd, run_id, direnv.as_deref()) {
             Ok(()) => {
                 self.states[idx] = EntryState::Running;
                 self.status = format!("Запущено: {}", self.entries[idx].label);
@@ -969,10 +976,7 @@ mod tests {
 
     #[test]
     fn live_shows_stdout_before_exit() {
-        let path = std::env::temp_dir().join(format!(
-            "rx-menu-live-{}.yaml",
-            std::process::id()
-        ));
+        let path = std::env::temp_dir().join(format!("rx-menu-live-{}.yaml", std::process::id()));
         // Печатаем строку, ждём, потом выходим — успеем увидеть live-вывод.
         std::fs::write(
             &path,
@@ -1025,10 +1029,8 @@ mod tests {
 
     #[test]
     fn success_starts_next_label() {
-        let path = std::env::temp_dir().join(format!(
-            "rx-menu-success-{}.yaml",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("rx-menu-success-{}.yaml", std::process::id()));
         std::fs::write(
             &path,
             "\
@@ -1065,11 +1067,14 @@ mod tests {
         assert!(
             matches!(app.states[1], EntryState::Done { .. }),
             "второй пункт должен запуститься по success и завершиться, states={:?}",
-            app.states.iter().map(|s| match s {
-                EntryState::Idle => "idle",
-                EntryState::Running => "running",
-                EntryState::Done { .. } => "done",
-            }).collect::<Vec<_>>()
+            app.states
+                .iter()
+                .map(|s| match s {
+                    EntryState::Idle => "idle",
+                    EntryState::Running => "running",
+                    EntryState::Done { .. } => "done",
+                })
+                .collect::<Vec<_>>()
         );
 
         let _ = std::fs::remove_file(&path);

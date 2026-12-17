@@ -1,6 +1,8 @@
+use crate::envrc::prepend_exec;
 use crate::sanitize::sanitize_output;
 use std::collections::HashSet;
 use std::io::Read;
+use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
@@ -56,7 +58,9 @@ pub struct FinishedRun {
 
 impl ProcessPool {
     pub fn new() -> Self {
-        Self { running: Vec::new() }
+        Self {
+            running: Vec::new(),
+        }
     }
 
     pub fn is_running(&self, entry_idx: usize) -> bool {
@@ -78,16 +82,28 @@ impl ProcessPool {
 
     /// Запускает `sh -c <cmd>` и подписывается на stdout/stderr.
     /// `run_id` — для live-режима (запись уже создана).
+    /// `direnv_dir` — если `.envrc` менялся, команда идёт через `direnv exec`.
     pub fn spawn(
         &mut self,
         entry_idx: usize,
         cmd: &str,
         run_id: Option<usize>,
+        direnv_dir: Option<&Path>,
     ) -> std::io::Result<()> {
-        let mut cmd_builder = Command::new("sh");
+        let mut cmd_builder = match direnv_dir {
+            Some(dir) => {
+                let argv = prepend_exec(dir, ["sh".into(), "-c".into(), cmd.to_string()]);
+                let mut command = Command::new(&argv[0]);
+                command.args(&argv[1..]);
+                command
+            }
+            None => {
+                let mut command = Command::new("sh");
+                command.arg("-c").arg(cmd);
+                command
+            }
+        };
         cmd_builder
-            .arg("-c")
-            .arg(cmd)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
@@ -246,8 +262,7 @@ impl ProcessPool {
         }
 
         if !finished.is_empty() {
-            let finished_idxs: HashSet<usize> =
-                finished.iter().map(|f| f.entry_idx).collect();
+            let finished_idxs: HashSet<usize> = finished.iter().map(|f| f.entry_idx).collect();
             self.running
                 .retain(|rp| !finished_idxs.contains(&rp.entry_idx));
         }

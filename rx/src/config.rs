@@ -27,8 +27,7 @@ pub struct MenuEntry {
 }
 
 pub fn load_entries(path: &PathBuf) -> Result<Vec<MenuEntry>> {
-    let file = File::open(path)
-        .with_context(|| format!("Не удалось открыть файл {:?}", path))?;
+    let file = File::open(path).with_context(|| format!("Не удалось открыть файл {:?}", path))?;
     let reader = BufReader::new(file);
     let entries: Vec<MenuEntry> =
         serde_yaml::from_reader(reader).with_context(|| "Не удалось распарсить YAML")?;
@@ -45,8 +44,7 @@ mod tests {
             serde_yaml::from_str("- cmd: a\n  label: a\n  live: true\n").unwrap();
         let stream: Vec<MenuEntry> =
             serde_yaml::from_str("- cmd: b\n  label: b\n  stream: true\n").unwrap();
-        let plain: Vec<MenuEntry> =
-            serde_yaml::from_str("- cmd: c\n  label: c\n").unwrap();
+        let plain: Vec<MenuEntry> = serde_yaml::from_str("- cmd: c\n  label: c\n").unwrap();
         assert!(live[0].live);
         assert!(stream[0].live);
         assert!(!plain[0].live);
@@ -63,8 +61,7 @@ mod tests {
 
     #[test]
     fn success_is_optional() {
-        let plain: Vec<MenuEntry> =
-            serde_yaml::from_str("- cmd: a\n  label: a\n").unwrap();
+        let plain: Vec<MenuEntry> = serde_yaml::from_str("- cmd: a\n  label: a\n").unwrap();
         let chained: Vec<MenuEntry> =
             serde_yaml::from_str("- cmd: a\n  label: a\n  success: next\n").unwrap();
         assert_eq!(plain[0].success, None);

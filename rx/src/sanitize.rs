@@ -318,7 +318,6 @@ mod tests {
         assert_eq!(sanitize_output("old\x1b[2K\x1b[1Gnew"), "new");
     }
 
-
     #[test]
     fn shed_style_progress_collapse() {
         let raw = concat!(
@@ -329,8 +328,7 @@ mod tests {
         );
         let got = sanitize_output(raw);
         assert_eq!(
-            got,
-            "[cred] ok\n[task] POST#1\n file:///tmp/out\n |-./a.jpg\n",
+            got, "[cred] ok\n[task] POST#1\n file:///tmp/out\n |-./a.jpg\n",
             "got: {:?}",
             got
         );
